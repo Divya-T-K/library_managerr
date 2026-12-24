@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D Library Manager</title>
+  <style>
+    :root {
+      --bg: #1e1b18;
+      --panel: #2b2621;
+      --accent: #d99b43;
+      --text: #f4efe6;
+      --muted: #b8ae9f;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #2e2822 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      gap: 10px;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid #3f372f;
+      border-radius: 10px;
+      padding: 8px 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-group h1 {
+      font-size: 1.05rem;
+      letter-spacing: 0.4px;
+      color: var(--accent);
+    }
+
+    .controls-hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      background: #3a332b;
+      color: var(--text);
+      border: 1px solid #52473b;
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    button:hover {
+      background: #4b4137;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #1e1810;
+      border-color: #eab464;
+    }
+
+    button.primary:hover {
+      background: #e7aa52;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 960 / 600;
+      background: #14110f;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #443b32;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(18, 15, 12, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 10;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background: #2b2621;
+      border: 1px solid #564a3e;
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal h2 {
+      color: var(--accent);
+      font-size: 1.2rem;
+    }
+
+    .shop-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 290px;
+      overflow-y: auto;
+    }
+
+    .shop-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #221d19;
+      border: 1px solid #3c342c;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .shop-item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .shop-item-title {
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+
+    .shop-item-desc {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .summary-card {
+      background: #221d19;
+      border: 1px solid #3c342c;
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .summary-card .label {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .summary-card .value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <div class="topbar">
+      <div class="title-group">
+        <h1>📚 Cozy Library Manager</h1>
+        <span class="controls-hint">WASD / Arrows or Click to move &amp; interact • [U] Upgrades • [Space] Pause</span>
+      </div>
+      <div class="btn-group">
+        <button id="btnSpeed">1x Speed</button>
+        <button id="btnPause">Pause</button>
+        <button id="btnShop" class="primary">Upgrades ($)</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+      <!-- Upgrades Modal -->
+      <div id="shopModal" class="modal-backdrop">
+        <div class="modal">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h2>Library Upgrades</h2>
+            <span id="shopFunds" style="font-weight:700;color:#8fd175;">$0</span>
+          </div>
+          <div id="shopList" class="shop-list"></div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button id="btnCloseShop">Close</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- End of Day Summary Modal -->
+      <div id="summaryModal" class="modal-backdrop">
+        <div class="modal">
+          <h2 id="summaryTitle">Day 1 Complete!</h2>
+          <div class="summary-grid">
+            <div class="summary-card">
+              <div class="label">Books Loaned</div>
+              <div class="value" id="sumLoaned">0</div>
+            </div>
+            <div class="summary-card">
+              <div class="label">Books Shelved</div>
+              <div class="value" id="sumShelved">0</div>
+            </div>
+            <div class="summary-card">
+              <div class="label">Day Revenue</div>
+              <div class="value" id="sumRevenue">$0</div>
+            </div>
+            <div class="summary-card">
+              <div class="label">Reputation</div>
+              <div class="value" id="sumRep">100%</div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button id="btnNextDay" class="primary">Start Next Day</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const LOGICAL_W = 960;
+      const LOGICAL_H = 600;
+
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      // UI Elements
+      const btnSpeed = document.getElementById("btnSpeed");
+      const btnPause = document.getElementById("btnPause");
+      const btnShop = document.getElementById("btnShop");
+      const shopModal = document.getElementById("shopModal");
+      const shopList = document.getElementById("shopList");
+      const shopFunds = document.getElementById("shopFunds");
+      const btnCloseShop = document.getElementById("btnCloseShop");
+      const summaryModal = document.getElementById("summaryModal");
+      const summaryTitle = document.getElementById("summaryTitle");
+      const sumLoaned = document.getElementById("sumLoaned");
+      const sumShelved = document.getElementById("sumShelved");
+      const sumRevenue = document.getElementById("sumRevenue");
+      const sumRep = document.getElementById("sumRep");
+      const btnNextDay = document.getElementById("btnNextDay");
+
+      // Book Genres
+      const GENRES = [
+        { id: "fiction", name: "Fiction", color: "#d95d43", short: "FIC" },
+        { id: "science", name: "Science", color: "#4a90d9", short: "SCI" },
+        { id: "history", name: "History", color: "#d9a443", short: "HIS" },
+        { id: "fantasy", name: "Fantasy", color: "#9b59b6", short: "FAN" }
+      ];
+
+      // Game State
+      const state = {
+        day: 1,
+        timeOfDay: 0, // 0..1 (9:00 AM to 6:00 PM)
+        dayDurationSec: 75,
+        paused: false,
+        speed: 1,
+        funds: 60,
+        reputation: 85, // 0..100
+        dayStats: { loaned: 0, shelved: 0, revenue: 0 },
+        totalShelved: 0,
+        spawnTimer: 1.5,
+        particles: [],
+        toasts: []
+      };
+
+      // Player (Librarian)
+      const player = {
+        x: 180,
+        y: 450,
+        r: 16,
+        speed: 195,
+        targetX: null,
+        targetY: null,
+        carrying: [], // array of genre ids
+        maxCarry: 3,
+        interactCooldown: 0
+      };
+
+      // Assistant (unlocked via upgrade)
+      const assistant = {
+        active: false,
+        x: 240,
+        y: 470,
+        r: 13,
+        speed: 115,
+        carrying: null,
+        state: "idle", // idle | toBin | toShelf
+        targetShelf: null
+      };
+
+      // Upgrades
+      const upgrades = [
+        {
+          id: "carry",
+          name: "Book Cart",
+          desc: "Carry +2 more books at once.",
+          level: 0,
+          maxLevel: 4,
+          baseCost: 45,
+          costMult: 1.6,
+          apply: () => { player.maxCarry += 2; }
+        },
+        {
+          id: "speed",
+          name: "Comfy Sneakers",
+          desc: "Move 20% faster around the library.",
+          level: 0,
+          maxLevel: 4,
+          baseCost: 40,
+          costMult: 1.55,
+          apply: () => { player.speed = Math.round(player.speed * 1.2); }
+        },
+        {
+          id: "assistant",
+          name: "Library Assistant",
+          desc: "Hires an intern who auto-shelves returned books.",
+          level: 0,
+          maxLevel: 1,
+          baseCost: 120,
+          costMult: 1,
+          apply: () => { assistant.active = true; }
+        },
+        {
+          id: "decor",
+          name: "Cozy Reading Lamps",
+          desc: "Patrons stay patient longer & tip +$2 per loan.",
+          level: 0,
+          maxLevel: 3,
+          baseCost: 55,
+          costMult: 1.6,
+          apply: () => {}
+        }
+      ];
+
+      // Library Layout
+      const entrance = { x: 80, y: 555, w: 90, h: 35 };
+      const desk = { x: 110, y: 390, w: 130, h: 55 };
+      const returnBin = { x: 265, y: 400, w: 48, h: 48, books: ["fiction", "science"] };
+
+      const shelves = [
+        { id: "s1", genre: GENRES[0], x: 120, y: 120, w: 150, h: 50, stock: 6, maxStock: 8, messy: 0 },
+        { id: "s2", genre: GENRES[1], x: 350, y: 120, w: 150, h: 50, stock: 6, maxStock: 8, messy: 0 },
+        { id: "s3", genre: GENRES[2], x: 580, y: 120, w: 150, h: 50, stock: 6, maxStock: 8, messy: 0 },
+        { id: "s4", genre: GENRES[3], x: 770, y: 210, w: 60, h: 150, stock: 6, maxStock: 8, messy: 0 }
+      ];
+
+      const tables = [
+        { x: 400, y: 290, w: 110, h: 65, occupiedBy: null },
+        { x: 580, y: 290, w: 110, h: 65, occupiedBy: null },
+        { x: 490, y: 430, w: 110, h: 65, occupiedBy: null }
+      ];
+
+      const patrons = [];
+
+      // Input
+      const keys = {};
+      window.addEventListener("keydown", (e) => {
+        const k = e.key.toLowerCase();
+        keys[k] = true;
+        if (k === " " && !shopModal.classList.contains("open") && !summaryModal.classList.contains("open")) {
+          e.preventDefault();
+          togglePause();
+        }
+        if (k === "u" && !summaryModal.classList.contains("open")) {
+          toggleShop();
+        }
+      });
+      window.addEventListener("keyup", (e) => {
+        keys[e.key.toLowerCase()] = false;
+      });
+
+      function getCanvasCoords(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: ((clientX - rect.left) / rect.width) * LOGICAL_W,
+          y: ((clientY - rect.top) / rect.height) * LOGICAL_H
+        };
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (state.paused || shopModal.classList.contains("open") || summaryModal.classList.contains("open")) return;
+        const pos = getCanvasCoords(e.clientX, e.clientY);
+        player.targetX = pos.x;
+        player.targetY = pos.y;
+      });
+
+      // UI Buttons
+      function togglePause() {
+        state.paused = !state.paused;
+        btnPause.textContent = state.paused ? "Resume" : "Pause";
+      }
+
+      btnPause.addEventListener("click", togglePause);
+
+      btnSpeed.addEventListener("click", () => {
+        state.speed = state.speed === 1 ? 2 : 1;
+        btnSpeed.textContent = `${state.speed}x Speed`;
+      });
+
+      function renderShop() {
+        shopFunds.textContent = `$${state.funds}`;
+        shopList.innerHTML = "";
+        upgrades.forEach((u) => {
+          const cost = Math.round(u.baseCost * Math.pow(u.costMult, u.level));
+          const maxed = u.level >= u.maxLevel;
+          const row = document.createElement("div");
+          row.className = "shop-item";
+          row.innerHTML = `
+            <div class="shop-item-info">
+              <div class="shop-item-title">${u.name} <span style="color:#d99b43;font-size:0.8rem;">(Lv ${u.level}/${u.maxLevel})</span></div>
+              <div class="shop-item-desc">${u.desc}</div>
+            </div>
+          `;
+          const btn = document.createElement("button");
+          btn.textContent = maxed ? "Maxed" : `$${cost}`;
+          btn.disabled = maxed || state.funds < cost;
+          if (!maxed && state.funds >= cost) btn.classList.add("primary");
+          btn.addEventListener("click", () => {
+            if (state.funds >= cost && !maxed) {
+              state.funds -= cost;
+              u.level++;
+              u.apply();
+              addToast(`Upgraded ${u.name}!`, "#8fd175");
+              renderShop();
+            }
+          });
+          row.appendChild(btn);
+          shopList.appendChild(row);
+        });
+      }
+
+      function toggleShop() {
+        const isOpen = shopModal.classList.contains("open");
+        if (isOpen) {
+          shopModal.classList.remove("open");
+          state.paused = false;
+          btnPause.textContent = "Pause";
+        } else {
+          renderShop();
+          shopModal.classList.add("open");
+          state.paused = true;
+          btnPause.textContent = "Resume";
+        }
+      }
+
+      btnShop.addEventListener("click", toggleShop);
+      btnCloseShop.addEventListener("click", toggleShop);
+
+      btnNextDay.addEventListener("click", () => {
+        summaryModal.classList.remove("open");
+        state.day++;
+        state.timeOfDay = 0;
+        state.dayStats = { loaned: 0, shelved: 0, revenue: 0 };
+        patrons.length = 0;
+        tables.forEach((t) => (t.occupiedBy = null));
+        state.paused = false;
+        btnPause.textContent = "Pause";
+        addToast(`Day ${state.day} Started!`, "#d99b43");
+      });
+
+      // Helpers
+      function dist(ax, ay, bx, by) {
+        return Math.hypot(bx - ax, by - ay);
+      }
+
+      function clamp(v, min, max) {
+        return Math.max(min, Math.min(max, v));
+      }
+
+      function addToast(text, color = "#f4efe6") {
+        state.toasts.push({ text, color, x: player.x, y: player.y - 28, life: 1.5 });
+      }
+
+      function spawnParticles(x, y, color, count = 6) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 30 + Math.random() * 50;
+          state.particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            color,
+            life: 0.5 + Math.random() * 0.3
+          });
+        }
+      }
+
+      function spawnPatron() {
+        const isReturning = Math.random() < 0.3;
+        const genre = GENRES[Math.floor(Math.random() * GENRES.length)];
+        const decorLevel = upgrades.find((u) => u.id === "decor").level;
+        patrons.push({
+          id: Math.random().toString(36).slice(2),
+          x: entrance.x + entrance.w / 2,
+          y: entrance.y + 10,
+          r: 14,
+          speed: 85 + Math.random() * 25,
+          color: `hsl(${Math.floor(Math.random() * 360)}, 55%, 60%)`,
+          want: isReturning ? "return" : genre.id,
+          state: isReturning ? "toBin" : "toShelf", // toBin | toShelf | toTable | reading | leaving
+          patience: 18 + decorLevel * 4,
+          maxPatience: 18 + decorLevel * 4,
+          readTimer: 0,
+          targetTable: null,
+          happy: true
+        });
+      }
+
+      // Update Loop
+      function update(dt) {
+        if (state.paused) return;
+        const simDt = dt * state.speed;
+
+        // Time of day
+        state.timeOfDay += simDt / state.dayDurationSec;
+        if (state.timeOfDay >= 1) {
+          state.timeOfDay = 1;
+          state.paused = true;
+          summaryTitle.textContent = `Day ${state.day} Complete!`;
+          sumLoaned.textContent = state.dayStats.loaned;
+          sumShelved.textContent = state.dayStats.shelved;
+          sumRevenue.textContent = `$${state.dayStats.revenue}`;
+          sumRep.textContent = `${Math.round(state.reputation)}%`;
+          summaryModal.classList.add("open");
+          return;
+        }
+
+        // Player Movement (Keyboard overrides click target)
+        let dx = 0;
+        let dy = 0;
+        if (keys["w"] || keys["arrowup"]) dy -= 1;
+        if (keys["s"] || keys["arrowdown"]) dy += 1;
+        if (keys["a"] || keys["arrowleft"]) dx -= 1;
+        if (keys["d"] || keys["arrowright"]) dx += 1;
+
+        if (dx !== 0 || dy !== 0) {
+          player.targetX = null;
+          player.targetY = null;
+          const len = Math.hypot(dx, dy);
+          player.x += (dx / len) * player.speed * simDt;
+          player.y += (dy / len) * player.speed * simDt;
+        } else if (player.targetX !== null && player.targetY !== null) {
+          const d = dist(player.x, player.y, player.targetX, player.targetY);
+          if (d > 4) {
+            player.x += ((player.targetX - player.x) / d) * player.speed * simDt;
+            player.y += ((player.targetY - player.y) / d) * player.speed * simDt;
+          } else {
+            player.targetX = null;
+            player.targetY = null;
+          }
+        }
+
+        player.x = clamp(player.x, 28, LOGICAL_W - 28);
+        player.y = clamp(player.y, 70, LOGICAL_H - 28);
+
+        if (player.interactCooldown > 0) player.interactCooldown -= simDt;
+
+        // Player Interactions: Return Bin
+        const binCx = returnBin.x + returnBin.w / 2;
+        const binCy = returnBin.y + returnBin.h / 2;
+        if (
+          player.interactCooldown <= 0 &&
+          dist(player.x, player.y, binCx, binCy) < 48 &&
+          returnBin.books.length > 0 &&
+          player.carrying.length < player.maxCarry
+        ) {
+          const book = returnBin.books.shift();
+          player.carrying.push(book);
+          player.interactCooldown = 0.22;
+          spawnParticles(binCx, binCy, "#eab464", 4);
+        }
+
+        // Player Interactions: Shelves (reshelve & tidy)
+        for (const s of shelves) {
+          const scx = s.x + s.w / 2;
+          const scy = s.y + s.h / 2;
+          if (dist(player.x, player.y, scx, scy) < Math.max(s.w, s.h) / 2 + 34) {
+            // Reshelve matching book
+            const idx = player.carrying.indexOf(s.genre.id);
+            if (idx !== -1 && s.stock < s.maxStock && player.interactCooldown <= 0) {
+              player.carrying.splice(idx, 1);
+              s.stock++;
+              state.dayStats.shelved++;
+              state.totalShelved++;
+              state.funds += 4;
+              state.dayStats.revenue += 4;
+              player.interactCooldown = 0.22;
+              addToast("+$4 Shelved!", s.genre.color);
+              spawnParticles(scx, scy, s.genre.color, 6);
+            }
+            // Tidy messy shelf
+            if (s.messy > 0 && player.interactCooldown <= 0) {
+              s.messy = 0;
+              player.interactCooldown = 0.25;
+              addToast("Shelf Tidied!", "#8fd175");
+              spawnParticles(scx, scy, "#8fd175", 5);
+            }
+          }
+        }
+
+        // Assistant AI
+        if (assistant.active) {
+          if (assistant.state === "idle") {
+            if (returnBin.books.length > 0) {
+              assistant.state = "toBin";
+            }
+          } else if (assistant.state === "toBin") {
+            const d = dist(assistant.x, assistant.y, binCx, binCy);
+            if (d > 20) {
+              assistant.x += ((binCx - assistant.x) / d) * assistant.speed * simDt;
+              assistant.y += ((binCy - assistant.y) / d) * assistant.speed * simDt;
+            } else if (returnBin.books.length > 0) {
+              assistant.carrying = returnBin.books.shift();
+              assistant.targetShelf = shelves.find((s) => s.genre.id === assistant.carrying);
+              assistant.state = "toShelf";
+            } else {
+              assistant.state = "idle";
+            }
+          } else if (assistant.state === "toShelf" && assistant.targetShelf) {
+            const s = assistant.targetShelf;
+            const scx = s.x + s.w / 2;
+            const scy = s.y + s.h / 2;
+            const d = dist(assistant.x, assistant.y, scx, scy);
+            if (d > 38) {
+              assistant.x += ((scx - assistant.x) / d) * assistant.speed * simDt;
+              assistant.y += ((scy - assistant.y) / d) * assistant.speed * simDt;
+            } else {
+              if (s.stock < s.maxStock) s.stock++;
+              state.dayStats.shelved++;
+              state.totalShelved++;
+              state.funds += 3;
+              state.dayStats.revenue += 3;
+              assistant.carrying = null;
+              assistant.targetShelf = null;
+              assistant.state = "idle";
+              spawnParticles(scx, scy, s.genre.color, 4);
+            }
+          }
+        }
+
+        // Spawn Patrons
+        state.spawnTimer -= simDt;
+        if (state.spawnTimer <= 0 && patrons.length < 8 + state.day) {
+          spawnPatron();
+          state.spawnTimer = Math.max(2.2, 5.2 - state.day * 0.35) + Math.random() * 1.5;
+        }
+
+        // Update Patrons
+        for (let i = patrons.length - 1; i >= 0; i--) {
+          const p = patrons[i];
+
+          if (p.state === "toBin") {
+            const d = dist(p.x, p.y, binCx, binCy);
+            if (d > 28) {
+              p.x += ((binCx - p.x) / d) * p.speed * simDt;
+              p.y += ((binCy - p.y) / d) * p.speed * simDt;
+            } else {
+              const randGenre = GENRES[Math.floor(Math.random() * GENRES.length)].id;
+              returnBin.books.push(randGenre);
+              spawnParticles(binCx, binCy, "#eab464", 4);
+              p.state = "leaving";
+            }
+          } else if (p.state === "toShelf") {
+            const s = shelves.find((sh) => sh.genre.id === p.want);
+            const tx = s.x + s.w / 2;
+            const ty = s.y + s.h + 18;
+            const d = dist(p.x, p.y, tx, ty);
+            if (d > 14) {
+              p.x += ((tx - p.x) / d) * p.speed * simDt;
+              p.y += ((ty - p.y) / d) * p.speed * simDt;
+            } else {
+              if (s.stock > 0 && s.messy === 0) {
+                s.stock--;
+                if (Math.random() < 0.25) s.messy = 1;
+                const decorBonus = upgrades.find((u) => u.id === "decor").level * 2;
+                const earn = 10 + decorBonus;
+                state.funds += earn;
+                state.dayStats.revenue += earn;
+                state.dayStats.loaned++;
+                state.reputation = clamp(state.reputation + 1.5, 0, 100);
+
+                // Find a free reading table
+                const freeTable = tables.find((t) => !t.occupiedBy);
+                if (freeTable) {
+                  freeTable.occupiedBy = p.id;
+                  p.targetTable = freeTable;
+                  p.state = "toTable";
+                } else {
+                  p.state = "leaving";
+                }
+              } else {
+                p.patience -= simDt * 2.5;
+                if (p.patience <= 0) {
+                  p.happy = false;
+                  state.reputation = clamp(state.reputation - 5, 0, 100);
+                  p.state = "leaving";
+                }
+              }
+            }
+          } else if (p.state === "toTable" && p.targetTable) {
+            const t = p.targetTable;
+            const tx = t.x + t.w / 2;
+            const ty = t.y + t.h / 2;
+            const d = dist(p.x, p.y, tx, ty);
+            if (d > 12) {
+              p.x += ((tx - p.x) / d) * p.speed * simDt;
+              p.y += ((ty - p.y) / d) * p.speed * simDt;
+            } else {
+              p.state = "reading";
+              p.readTimer = 4 + Math.random() * 3;
+            }
+          } else if (p.state === "reading") {
+            p.readTimer -= simDt;
+            if (p.readTimer <= 0) {
+              if (p.targetTable) {
+                p.targetTable.occupiedBy = null;
+                p.targetTable = null;
+              }
+              p.state = "leaving";
+            }
+          } else if (p.state === "leaving") {
+            const ex = entrance.x + entrance.w / 2;
+            const ey = entrance.y + 15;
+            const d = dist(p.x, p.y, ex, ey);
+            if (d > 12) {
+              p.x += ((ex - p.x) / d) * p.speed * simDt;
+              p.y += ((ey - p.y) / d) * p.speed * simDt;
+            } else {
+              patrons.splice(i, 1);
+            }
+          }
+        }
+
+        // Particles & Toasts
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const pt = state.particles[i];
+          pt.x += pt.vx * simDt;
+          pt.y += pt.vy * simDt;
+          pt.life -= simDt;
+          if (pt.life <= 0) state.particles.splice(i, 1);
+        }
+
+        for (let i = state.toasts.length - 1; i >= 0; i--) {
+          const ts = state.toasts[i];
+          ts.y -= 24 * simDt;
+          ts.life -= simDt;
+          if (ts.life <= 0) state.toasts.splice(i, 1);
+        }
+      }
+
+      // Render Loop
+      function draw() {
+        // Wood floor
+        ctx.fillStyle = "#3a2e25";
+        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+        // Floor planks pattern
+        ctx.strokeStyle = "#31261e";
+        ctx.lineWidth = 1;
+        for (let y = 60; y < LOGICAL_H; y += 30) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(LOGICAL_W, y);
+          ctx.stroke();
+        }
+
+        // Cozy rug under reading area
+        ctx.fillStyle = "#52332d";
+        ctx.strokeStyle = "#7a4e44";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(355, 255, 380, 270, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        // Entrance Mat
+        ctx.fillStyle = "#2b4c3b";
+        ctx.fillRect(entrance.x, entrance.y, entrance.w, entrance.h);
+        ctx.fillStyle = "#c9e4d4";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("ENTRANCE", entrance.x + entrance.w / 2, entrance.y + 22);
+
+        // Reception Desk
+        ctx.fillStyle = "#6e4e37";
+        ctx.strokeStyle = "#4a3322";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(desk.x, desk.y, desk.w, desk.h, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#f4efe6";
+        ctx.font = "bold 12px sans-serif";
+        ctx.fillText("CHECKOUT DESK", desk.x + desk.w / 2, desk.y + 32);
+
+        // Return Bin
+        ctx.fillStyle = "#4e5d6c";
+        ctx.strokeStyle = "#2e3944";
+        ctx.beginPath();
+        ctx.roundRect(returnBin.x, returnBin.y, returnBin.w, returnBin.h, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#f4efe6";
+        ctx.font = "bold 10px sans-serif";
+        ctx.fillText("RETURN", returnBin.x + returnBin.w / 2, returnBin.y + 18);
+        ctx.font = "bold 14px sans-serif";
+        ctx.fillStyle = "#eab464";
+        ctx.fillText(`${returnBin.books.length}`, returnBin.x + returnBin.w / 2, returnBin.y + 36);
+
+        // Bookshelves
+        for (const s of shelves) {
+          ctx.fillStyle = "#5c3d28";
+          ctx.strokeStyle = "#3a2517";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(s.x, s.y, s.w, s.h, 5);
+          ctx.fill();
+          ctx.stroke();
+
+          // Genre color stripe
+          ctx.fillStyle = s.genre.color;
+          ctx.fillRect(s.x + 6, s.y + 6, s.w - 12, 8);
+
+          // Label & Stock
+          ctx.fillStyle = "#f4efe6";
+          ctx.font = "bold 12px sans-serif";
+          ctx.fillText(`${s.genre.name} (${s.stock}/${s.maxStock})`, s.x + s.w / 2, s.y + s.h / 2 + 10);
+
+          if (s.messy > 0) {
+            ctx.fillStyle = "#ff6b6b";
+            ctx.font = "bold 11px sans-serif";
+            ctx.fillText("MESSY!", s.x + s.w / 2, s.y - 6);
+          }
+        }
+
+        // Reading Tables
+        for (const t of tables) {
+          ctx.fillStyle = "#7c583c";
+          ctx.strokeStyle = "#4f3622";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(t.x, t.y, t.w, t.h, 8);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Patrons
+        for (const p of patrons) {
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#1e1b18";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Thought bubble
+          if (p.state === "toShelf" || p.state === "toBin") {
+            const label = p.want === "return" ? "RET" : GENRES.find((g) => g.id === p.want).short;
+            const col = p.want === "return" ? "#eab464" : GENRES.find((g) => g.id === p.want).color;
+            ctx.fillStyle = "#f4efe6";
+            ctx.beginPath();
+            ctx.roundRect(p.x - 16, p.y - 34, 32, 16, 6);
+            ctx.fill();
+            ctx.fillStyle = col;
+            ctx.font = "bold 10px sans-serif";
+            ctx.fillText(label, p.x, p.y - 22);
+          }
+        }
+
+        // Assistant
+        if (assistant.active) {
+          ctx.fillStyle = "#6ec1e4";
+          ctx.beginPath();
+          ctx.arc(assistant.x, assistant.y, assistant.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#1e1b18";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = "#f4efe6";
+          ctx.font = "bold 10px sans-serif";
+          ctx.fillText("Intern", assistant.x, assistant.y - 18);
+        }
+
+        // Player (Librarian)
+        if (player.targetX !== null && player.targetY !== null) {
+          ctx.strokeStyle = "rgba(217, 155, 67, 0.5)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(player.targetX, player.targetY, 8, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = "#d99b43";
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fff5e4";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Carried books indicator above player
+        for (let i = 0; i < player.carrying.length; i++) {
+          const g = GENRES.find((x) => x.id === player.carrying[i]);
+          ctx.fillStyle = g.color;
+          ctx.fillRect(player.x - 10 + i * 7, player.y - 26, 6, 9);
+        }
+
+        // Particles
+        for (const pt of state.particles) {
+          ctx.fillStyle = pt.color;
+          ctx.globalAlpha = clamp(pt.life * 2, 0, 1);
+          ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+        }
+        ctx.globalAlpha = 1;
+
+        // Toasts
+        for (const ts of state.toasts) {
+          ctx.fillStyle = ts.color;
+          ctx.globalAlpha = clamp(ts.life, 0, 1);
+          ctx.font = "bold 13px sans-serif";
+          ctx.fillText(ts.text, ts.x, ts.y);
+        }
+        ctx.globalAlpha = 1;
+
+        // Top HUD Bar (Canvas)
+        ctx.fillStyle = "rgba(22, 18, 15, 0.88)";
+        ctx.fillRect(0, 0, LOGICAL_W, 48);
+        ctx.strokeStyle = "#443b32";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, 48);
+        ctx.lineTo(LOGICAL_W, 48);
+        ctx.stroke();
+
+        // Clock 9:00 AM - 6:00 PM
+        const totalMins = Math.floor(state.timeOfDay * 9 * 60);
+        const hr24 = 9 + Math.floor(totalMins / 60);
+        const mins = totalMins % 60;
+        const ampm = hr24 >= 12 ? "PM" : "AM";
+        const hr12 = hr24 > 12 ? hr24 - 12 : hr24;
+        const timeStr = `${hr12}:${mins.toString().padStart(2, "0")} ${ampm}`;
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#f4efe6";
+        ctx.font = "bold 15px sans-serif";
+        ctx.fillText(`Day ${state.day}  •  ${timeStr}`, 18, 30);
+
+        ctx.fillStyle = "#8fd175";
+        ctx.fillText(`Funds: $${state.funds}`, 240, 30);
+
+        ctx.fillStyle = "#eab464";
+        ctx.fillText(`Reputation: ${Math.round(state.reputation)}%`, 390, 30);
+
+        ctx.fillStyle = "#b8ae9f";
+        ctx.fillText(`Carrying: ${player.carrying.length}/${player.maxCarry}`, 580, 30);
+
+        ctx.fillStyle = "#f4efe6";
+        ctx.fillText(`Shelved Today: ${state.dayStats.shelved}`, 760, 30);
+      }
+
+      // Main Loop
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
