@@ -815,7 +815,7 @@
       }
 
       // Render Loop
-      function draw() {
+      function render() {
         // Wood floor
         ctx.fillStyle = "#3a2e25";
         ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
@@ -1025,16 +1025,22 @@
         ctx.fillText(`Shelved Today: ${state.dayStats.shelved}`, 760, 30);
       }
 
-      // Main Loop
+      // Main Loop (requestAnimationFrame with capped delta time)
+      const MAX_DELTA_TIME = 0.05; // Cap at 50ms to prevent large jumps on tab switch
       let lastTime = performance.now();
-      function loop(now) {
-        const dt = Math.min(0.05, (now - lastTime) / 1000);
+
+      function gameLoop(now) {
+        const rawDt = (now - lastTime) / 1000;
+        const dt = Math.min(MAX_DELTA_TIME, Math.max(0, rawDt));
         lastTime = now;
+
         update(dt);
-        draw();
-        requestAnimationFrame(loop);
+        render();
+
+        requestAnimationFrame(gameLoop);
       }
-      requestAnimationFrame(loop);
+
+      requestAnimationFrame(gameLoop);
     })();
   </script>
 </body>
