@@ -418,10 +418,11 @@
         }
       ];
 
-      // Library Layout
+      // Library Layout (clear walking paths between all interactive areas)
       const entrance = { x: 80, y: 555, w: 90, h: 35 };
-      const desk = { x: 110, y: 390, w: 130, h: 55 };
-      const returnBin = { x: 265, y: 400, w: 48, h: 48, books: ["fiction", "science"] };
+      const waitingArea = { x: 210, y: 495, w: 170, h: 70 };
+      const desk = { x: 100, y: 380, w: 135, h: 55 };
+      const returnBin = { x: 265, y: 385, w: 54, h: 50, books: ["fiction", "science"] };
 
       const shelves = [
         { id: "s1", genre: GENRES[0], x: 120, y: 120, w: 150, h: 50, stock: 6, maxStock: 8, messy: 0 },
@@ -875,6 +876,27 @@
         ctx.textAlign = "center";
         ctx.fillText("ENTRANCE", entrance.x + entrance.w / 2, entrance.y + 22);
 
+        // Visitor Waiting Area
+        ctx.fillStyle = "#46352b";
+        ctx.strokeStyle = "#8a6750";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(waitingArea.x, waitingArea.y, waitingArea.w, waitingArea.h, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        // Waiting benches
+        ctx.fillStyle = "#9c6b43";
+        ctx.beginPath();
+        ctx.roundRect(waitingArea.x + 16, waitingArea.y + 14, 56, 18, 5);
+        ctx.roundRect(waitingArea.x + 96, waitingArea.y + 14, 56, 18, 5);
+        ctx.fill();
+
+        ctx.fillStyle = "#e8dccb";
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("WAITING AREA", waitingArea.x + waitingArea.w / 2, waitingArea.y + 54);
+
         // Reception Desk
         ctx.fillStyle = "#6e4e37";
         ctx.strokeStyle = "#4a3322";
@@ -927,8 +949,17 @@
           }
         }
 
-        // Reading Tables
+        // Reading Tables & Chairs
         for (const t of tables) {
+          // Chairs
+          ctx.fillStyle = "#5c402c";
+          ctx.beginPath();
+          ctx.arc(t.x + 25, t.y - 8, 9, 0, Math.PI * 2);
+          ctx.arc(t.x + t.w - 25, t.y - 8, 9, 0, Math.PI * 2);
+          ctx.arc(t.x + 25, t.y + t.h + 8, 9, 0, Math.PI * 2);
+          ctx.arc(t.x + t.w - 25, t.y + t.h + 8, 9, 0, Math.PI * 2);
+          ctx.fill();
+
           ctx.fillStyle = "#7c583c";
           ctx.strokeStyle = "#4f3622";
           ctx.lineWidth = 2;
