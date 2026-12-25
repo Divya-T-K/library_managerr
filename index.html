@@ -573,7 +573,7 @@
         addToast(`Day ${state.day} Started!`, "#d99b43");
       });
 
-      function spawnMisplacedBook() {
+      function spawnMisplacedBook(purpose = "organize", forcedGenreId = null, forVisitorId = null) {
         const obstacles = getSolidObstacles();
         const r = 14;
         for (let attempt = 0; attempt < 30; attempt++) {
@@ -581,10 +581,12 @@
           const y = 90 + Math.random() * (LOGICAL_H - 145);
           const blocked = obstacles.some((obs) => circleIntersectsRect(x, y, r + 6, obs));
           if (!blocked) {
-            const genre = GENRES[Math.floor(Math.random() * GENRES.length)];
+            const genre = forcedGenreId ? getGenre(forcedGenreId) : GENRES[Math.floor(Math.random() * GENRES.length)];
             misplacedBooks.push({
               id: `book_${nextBookId++}`,
               genreId: genre.id,
+              purpose, // "organize" | "delivery"
+              forVisitorId,
               x,
               y,
               completed: false
@@ -644,8 +646,9 @@
         const slotIndex = patrons.length % 4;
         const waitX = waitingArea.x + 28 + slotIndex * 38;
         const waitY = waitingArea.y + 38;
+        const visitorId = `visitor_${nextVisitorId++}`;
         patrons.push({
-          id: `visitor_${nextVisitorId++}`,
+          id: visitorId,
           x: entrance.x + entrance.w / 2,
           y: entrance.y + 10,
           r: 14,
@@ -662,6 +665,10 @@
           targetTable: null,
           happy: true
         });
+        if (!isReturning) {
+          // Provide a reachable delivery book for this active request
+          spawnMisplacedBook("delivery", genre.id, visitorId);
+        }
       }
 
       function getNearestMisplacedBook() {
@@ -1130,7 +1137,7 @@
 
           // Book cover
           ctx.fillStyle = g.color;
-          ctx.strokeStyle = "#fff5e4";
+          ctx.strokeStyle = b.purpose === "delivery" ? "#ffd166" : "#fff5e4";
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.roundRect(b.x - 10, b.y - 12, 20, 24, 3);
@@ -1142,6 +1149,11 @@
           ctx.font = "bold 8px sans-serif";
           ctx.textAlign = "center";
           ctx.fillText(g.short, b.x, b.y + 3);
+          if (b.purpose === "delivery") {
+            ctx.fillStyle = "#ffd166";
+            ctx.font = "bold 7px sans-serif";
+            ctx.fillText("REQ", b.x, b.y + 11);
+          }
         }
 
         // Patrons
@@ -1318,6 +1330,30 @@
 
         ctx.fillStyle = "#f4efe6";
         ctx.fillText(`Score: ${state.score} (Org: ${state.organizedBooks} | Req: ${state.completedRequests})`, 710, 30);
+
+        // Pending-Request List (top-right panel)
+        const pending = patrons.filter((p) => !p.served && p.want !== "return");
+        if (pending.length > 0) {
+          const panelH = 26 + pending.length * 18;
+          ctx.fillStyle = "rgba(22, 18, 15, 0.85)";
+          ctx.strokeStyle = "#443b32";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(LOGICAL_W - 185, 58, 173, panelH, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#eab464";
+          ctx.font = "bold 11px sans-serif";
+          ctx.fillText("Pending Requests", LOGICAL_W - 175, 76);
+
+          pending.forEach((p, idx) => {
+            const g = getGenre(p.want);
+            ctx.fillStyle = g.color;
+            ctx.font = "bold 11px sans-serif";
+            ctx.fillText(`• ${p.id}: ${g.name}`, LOGICAL_W - 175, 95 + idx * 18);
+          });
+        }
       }
 
       // Main Loop (requestAnimationFrame with capped delta time)
