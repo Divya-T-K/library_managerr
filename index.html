@@ -349,11 +349,12 @@
         toasts: []
       };
 
-      // Player (Librarian)
+      // Player (Librarian) - starts near reception desk
       const player = {
-        x: 180,
-        y: 450,
+        x: 165,
+        y: 455,
         r: 16,
+        facing: -Math.PI / 2,
         speed: 195,
         targetX: null,
         targetY: null,
@@ -634,11 +635,15 @@
           const len = Math.hypot(dx, dy);
           player.x += (dx / len) * player.speed * simDt;
           player.y += (dy / len) * player.speed * simDt;
+          player.facing = Math.atan2(dy, dx);
         } else if (player.targetX !== null && player.targetY !== null) {
           const d = dist(player.x, player.y, player.targetX, player.targetY);
           if (d > 4) {
-            player.x += ((player.targetX - player.x) / d) * player.speed * simDt;
-            player.y += ((player.targetY - player.y) / d) * player.speed * simDt;
+            const vx = player.targetX - player.x;
+            const vy = player.targetY - player.y;
+            player.x += (vx / d) * player.speed * simDt;
+            player.y += (vy / d) * player.speed * simDt;
+            player.facing = Math.atan2(vy, vx);
           } else {
             player.targetX = null;
             player.targetY = null;
@@ -1007,7 +1012,7 @@
           ctx.fillText("Intern", assistant.x, assistant.y - 18);
         }
 
-        // Player (Librarian)
+        // Player (Librarian) - original 2D character facing movement direction
         if (player.targetX !== null && player.targetY !== null) {
           ctx.strokeStyle = "rgba(217, 155, 67, 0.5)";
           ctx.lineWidth = 2;
@@ -1016,13 +1021,36 @@
           ctx.stroke();
         }
 
-        ctx.fillStyle = "#d99b43";
-        ctx.beginPath();
-        ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.rotate(player.facing);
+
+        // Shoulders / Coat
+        ctx.fillStyle = "#2d6a4f";
         ctx.strokeStyle = "#fff5e4";
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(-2, 0, 12, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
+
+        // Head
+        ctx.fillStyle = "#f4cba4";
+        ctx.beginPath();
+        ctx.arc(3, 0, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#1e1b18";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Eyes (facing +X in local space)
+        ctx.fillStyle = "#1e1b18";
+        ctx.beginPath();
+        ctx.arc(7, -3, 1.6, 0, Math.PI * 2);
+        ctx.arc(7, 3, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
 
         // Carried books indicator above player
         for (let i = 0; i < player.carrying.length; i++) {
