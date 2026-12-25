@@ -445,6 +445,9 @@
       window.addEventListener("keydown", (e) => {
         if (!state.started) return;
         const k = e.key.toLowerCase();
+        if (k === "arrowup" || k === "arrowdown" || k === "arrowleft" || k === "arrowright") {
+          e.preventDefault();
+        }
         keys[k] = true;
         if (k === " " && !shopModal.classList.contains("open") && !summaryModal.classList.contains("open")) {
           e.preventDefault();
