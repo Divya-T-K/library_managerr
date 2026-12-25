@@ -450,6 +450,7 @@
       const patrons = [];
       const misplacedBooks = [];
       let nextBookId = 1;
+      let nextVisitorId = 1;
 
       // Input
       const keys = {};
@@ -637,20 +638,26 @@
       }
 
       function spawnPatron() {
-        const isReturning = Math.random() < 0.3;
+        const isReturning = Math.random() < 0.25;
         const genre = GENRES[Math.floor(Math.random() * GENRES.length)];
         const decorLevel = upgrades.find((u) => u.id === "decor").level;
+        const slotIndex = patrons.length % 4;
+        const waitX = waitingArea.x + 28 + slotIndex * 38;
+        const waitY = waitingArea.y + 38;
         patrons.push({
-          id: Math.random().toString(36).slice(2),
+          id: `visitor_${nextVisitorId++}`,
           x: entrance.x + entrance.w / 2,
           y: entrance.y + 10,
           r: 14,
           speed: 85 + Math.random() * 25,
           color: `hsl(${Math.floor(Math.random() * 360)}, 55%, 60%)`,
           want: isReturning ? "return" : genre.id,
-          state: isReturning ? "toBin" : "toShelf", // toBin | toShelf | toTable | reading | leaving
-          patience: 18 + decorLevel * 4,
-          maxPatience: 18 + decorLevel * 4,
+          served: false,
+          waitX,
+          waitY,
+          state: isReturning ? "toBin" : "toWait", // toWait | waiting | toBin | toTable | reading | leaving
+          patience: 26 + decorLevel * 5,
+          maxPatience: 26 + decorLevel * 5,
           readTimer: 0,
           targetTable: null,
           happy: true
@@ -683,7 +690,42 @@
       }
 
       function handleInteract() {
-        if (player.carrying.length > 0) {
+          if (player.carrying.length > 0) {
+          // Check if near a waiting visitor who wants this book
+          const carriedId = player.carrying[0];
+          const nearVisitor = patrons.find(
+            (p) => !p.served && p.state === "waiting" && dist(player.x, player.y, p.x, p.y) < 48
+          );
+          if (nearVisitor) {
+            if (nearVisitor.want === carriedId) {
+              player.carrying.shift();
+              nearVisitor.served = true;
+              const decorBonus = upgrades.find((u) => u.id === "decor").level * 2;
+              const earn = 10 + decorBonus;
+              state.funds += earn;
+              state.dayStats.revenue += earn;
+              state.dayStats.loaned++;
+              state.completedRequests++;
+              state.score += 20;
+              state.reputation = clamp(state.reputation + 2, 0, 100);
+              const g = getGenre(carriedId);
+              addToast(`+20 pts • Served ${g.name}!`, "#8fd175");
+              spawnParticles(nearVisitor.x, nearVisitor.y, "#8fd175", 6);
+              const freeTable = tables.find((t) => !t.occupiedBy);
+              if (freeTable) {
+                freeTable.occupiedBy = nearVisitor.id;
+                nearVisitor.targetTable = freeTable;
+                nearVisitor.state = "toTable";
+              } else {
+                nearVisitor.state = "leaving";
+              }
+            } else {
+              const g = getGenre(nearVisitor.want);
+              addToast(`Visitor wants ${g.name}!`, "#ff6b6b");
+            }
+            return;
+          }
+
           const nearShelf = getNearestShelf();
           if (nearShelf) {
             const carriedId = player.carrying[0];
@@ -871,7 +913,22 @@
         for (let i = patrons.length - 1; i >= 0; i--) {
           const p = patrons[i];
 
-          if (p.state === "toBin") {
+          if (p.state === "toWait") {
+            const d = dist(p.x, p.y, p.waitX, p.waitY);
+            if (d > 8) {
+              p.x += ((p.waitX - p.x) / d) * p.speed * simDt;
+              p.y += ((p.waitY - p.y) / d) * p.speed * simDt;
+            } else {
+              p.state = "waiting";
+            }
+          } else if (p.state === "waiting") {
+            p.patience -= simDt * 0.6;
+            if (p.patience <= 0) {
+              p.happy = false;
+              state.reputation = clamp(state.reputation - 4, 0, 100);
+              p.state = "leaving";
+            }
+          } else if (p.state === "toBin") {
             const d = dist(p.x, p.y, binCx, binCy);
             if (d > 28) {
               p.x += ((binCx - p.x) / d) * p.speed * simDt;
@@ -879,47 +936,9 @@
             } else {
               const randGenre = GENRES[Math.floor(Math.random() * GENRES.length)].id;
               returnBin.books.push(randGenre);
+              p.served = true;
               spawnParticles(binCx, binCy, "#eab464", 4);
               p.state = "leaving";
-            }
-          } else if (p.state === "toShelf") {
-            const s = shelves.find((sh) => sh.genreId === p.want);
-            const tx = s.x + s.w / 2;
-            const ty = s.y + s.h + 18;
-            const d = dist(p.x, p.y, tx, ty);
-            if (d > 14) {
-              p.x += ((tx - p.x) / d) * p.speed * simDt;
-              p.y += ((ty - p.y) / d) * p.speed * simDt;
-            } else {
-              if (s.stock > 0 && s.messy === 0) {
-                s.stock--;
-                if (Math.random() < 0.25) s.messy = 1;
-                const decorBonus = upgrades.find((u) => u.id === "decor").level * 2;
-                const earn = 10 + decorBonus;
-                state.funds += earn;
-                state.dayStats.revenue += earn;
-                state.dayStats.loaned++;
-                state.completedRequests++;
-                state.score += 20;
-                state.reputation = clamp(state.reputation + 1.5, 0, 100);
-
-                // Find a free reading table
-                const freeTable = tables.find((t) => !t.occupiedBy);
-                if (freeTable) {
-                  freeTable.occupiedBy = p.id;
-                  p.targetTable = freeTable;
-                  p.state = "toTable";
-                } else {
-                  p.state = "leaving";
-                }
-              } else {
-                p.patience -= simDt * 2.5;
-                if (p.patience <= 0) {
-                  p.happy = false;
-                  state.reputation = clamp(state.reputation - 5, 0, 100);
-                  p.state = "leaving";
-                }
-              }
             }
           } else if (p.state === "toTable" && p.targetTable) {
             const t = p.targetTable;
@@ -1135,17 +1154,26 @@
           ctx.lineWidth = 2;
           ctx.stroke();
 
-          // Thought bubble
-          if (p.state === "toShelf" || p.state === "toBin") {
-            const label = p.want === "return" ? "RET" : GENRES.find((g) => g.id === p.want).short;
-            const col = p.want === "return" ? "#eab464" : GENRES.find((g) => g.id === p.want).color;
+          // Request & Status label
+          ctx.textAlign = "center";
+          if (p.served) {
+            ctx.fillStyle = "#2b4c3b";
+            ctx.beginPath();
+            ctx.roundRect(p.x - 24, p.y - 34, 48, 16, 6);
+            ctx.fill();
+            ctx.fillStyle = "#8fd175";
+            ctx.font = "bold 9px sans-serif";
+            ctx.fillText("SERVED ✓", p.x, p.y - 23);
+          } else {
+            const label = p.want === "return" ? "RET" : getGenre(p.want).short;
+            const col = p.want === "return" ? "#eab464" : getGenre(p.want).color;
             ctx.fillStyle = "#f4efe6";
             ctx.beginPath();
-            ctx.roundRect(p.x - 16, p.y - 34, 32, 16, 6);
+            ctx.roundRect(p.x - 26, p.y - 34, 52, 16, 6);
             ctx.fill();
             ctx.fillStyle = col;
-            ctx.font = "bold 10px sans-serif";
-            ctx.fillText(label, p.x, p.y - 22);
+            ctx.font = "bold 9px sans-serif";
+            ctx.fillText(`WAIT:${label}`, p.x, p.y - 23);
           }
         }
 
