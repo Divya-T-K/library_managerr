@@ -668,8 +668,38 @@
         return nearest;
       }
 
+      function getNearestShelf() {
+        for (const s of shelves) {
+          const scx = s.x + s.w / 2;
+          const scy = s.y + s.h / 2;
+          if (dist(player.x, player.y, scx, scy) < Math.max(s.w, s.h) / 2 + 34) {
+            return s;
+          }
+        }
+        return null;
+      }
+
       function handleInteract() {
-        if (player.carrying.length >= player.maxCarry) {
+        if (player.carrying.length > 0) {
+          const nearShelf = getNearestShelf();
+          if (nearShelf) {
+            const carriedId = player.carrying[0];
+            if (carriedId === nearShelf.genreId) {
+              if (nearShelf.stock < nearShelf.maxStock) nearShelf.stock++;
+              player.carrying.shift();
+              state.dayStats.shelved++;
+              state.totalShelved++;
+              state.funds += 4;
+              state.dayStats.revenue += 4;
+              const g = getGenre(carriedId);
+              addToast(`+$4 Shelved ${g.name}!`, g.color);
+              spawnParticles(nearShelf.x + nearShelf.w / 2, nearShelf.y + nearShelf.h / 2, g.color, 6);
+            } else {
+              const g = getGenre(carriedId);
+              addToast(`Wrong shelf! Needs ${g.name}`, "#ff6b6b");
+            }
+            return;
+          }
           addToast("Already carrying a book!", "#eab464");
           return;
         }
@@ -770,25 +800,11 @@
         const binCx = returnBin.x + returnBin.w / 2;
         const binCy = returnBin.y + returnBin.h / 2;
 
-        // Player Interactions: Shelves (reshelve & tidy)
+        // Player Interactions: Shelves (tidy messy shelves)
         for (const s of shelves) {
-          const genre = getGenre(s.genreId);
           const scx = s.x + s.w / 2;
           const scy = s.y + s.h / 2;
           if (dist(player.x, player.y, scx, scy) < Math.max(s.w, s.h) / 2 + 34) {
-            // Reshelve matching book by category ID
-            const idx = player.carrying.indexOf(s.genreId);
-            if (idx !== -1 && s.stock < s.maxStock && player.interactCooldown <= 0) {
-              player.carrying.splice(idx, 1);
-              s.stock++;
-              state.dayStats.shelved++;
-              state.totalShelved++;
-              state.funds += 4;
-              state.dayStats.revenue += 4;
-              player.interactCooldown = 0.22;
-              addToast("+$4 Shelved!", genre.color);
-              spawnParticles(scx, scy, genre.color, 6);
-            }
             // Tidy messy shelf
             if (s.messy > 0 && player.interactCooldown <= 0) {
               s.messy = 0;
