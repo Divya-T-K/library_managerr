@@ -363,8 +363,8 @@
         speed: 195,
         targetX: null,
         targetY: null,
-        carrying: [], // array of genre ids
-        maxCarry: 3,
+        carrying: [], // array of genre ids (1 book at a time)
+        maxCarry: 1,
         interactCooldown: 0
       };
 
@@ -463,6 +463,9 @@
         }
         if (k === "u" && !summaryModal.classList.contains("open")) {
           toggleShop();
+        }
+        if (k === "e" && !state.paused && !shopModal.classList.contains("open") && !summaryModal.classList.contains("open")) {
+          handleInteract();
         }
       });
       window.addEventListener("keyup", (e) => {
@@ -651,6 +654,45 @@
         });
       }
 
+      function getNearestMisplacedBook() {
+        let nearest = null;
+        let bestDist = 42;
+        for (const b of misplacedBooks) {
+          if (b.completed) continue;
+          const d = dist(player.x, player.y, b.x, b.y);
+          if (d < bestDist) {
+            bestDist = d;
+            nearest = b;
+          }
+        }
+        return nearest;
+      }
+
+      function handleInteract() {
+        if (player.carrying.length >= player.maxCarry) {
+          addToast("Already carrying a book!", "#eab464");
+          return;
+        }
+        const nearBook = getNearestMisplacedBook();
+        if (nearBook) {
+          nearBook.completed = true;
+          player.carrying.push(nearBook.genreId);
+          const g = getGenre(nearBook.genreId);
+          addToast(`Picked up ${g.name}`, g.color);
+          spawnParticles(nearBook.x, nearBook.y, g.color, 5);
+          return;
+        }
+        const binCx = returnBin.x + returnBin.w / 2;
+        const binCy = returnBin.y + returnBin.h / 2;
+        if (dist(player.x, player.y, binCx, binCy) < 52 && returnBin.books.length > 0) {
+          const book = returnBin.books.shift();
+          player.carrying.push(book);
+          const g = getGenre(book);
+          addToast(`Picked up ${g.name}`, g.color);
+          spawnParticles(binCx, binCy, "#eab464", 4);
+        }
+      }
+
       // Update Loop
       function update(dt) {
         if (!state.started || state.paused) return;
@@ -725,37 +767,8 @@
 
         if (player.interactCooldown > 0) player.interactCooldown -= simDt;
 
-        // Player Interactions: Misplaced Books on the floor
-        for (const b of misplacedBooks) {
-          if (
-            !b.completed &&
-            player.interactCooldown <= 0 &&
-            player.carrying.length < player.maxCarry &&
-            dist(player.x, player.y, b.x, b.y) < 34
-          ) {
-            b.completed = true;
-            player.carrying.push(b.genreId);
-            player.interactCooldown = 0.2;
-            const g = getGenre(b.genreId);
-            addToast(`Picked up ${g.name}`, g.color);
-            spawnParticles(b.x, b.y, g.color, 5);
-          }
-        }
-
-        // Player Interactions: Return Bin
         const binCx = returnBin.x + returnBin.w / 2;
         const binCy = returnBin.y + returnBin.h / 2;
-        if (
-          player.interactCooldown <= 0 &&
-          dist(player.x, player.y, binCx, binCy) < 48 &&
-          returnBin.books.length > 0 &&
-          player.carrying.length < player.maxCarry
-        ) {
-          const book = returnBin.books.shift();
-          player.carrying.push(book);
-          player.interactCooldown = 0.22;
-          spawnParticles(binCx, binCy, "#eab464", 4);
-        }
 
         // Player Interactions: Shelves (reshelve & tidy)
         for (const s of shelves) {
@@ -1167,11 +1180,34 @@
 
         ctx.restore();
 
-        // Carried books indicator above player
-        for (let i = 0; i < player.carrying.length; i++) {
-          const g = GENRES.find((x) => x.id === player.carrying[i]);
+        // Carried book beside the player
+        if (player.carrying.length > 0) {
+          const g = getGenre(player.carrying[0]);
+          const bx = player.x + Math.cos(player.facing + 0.9) * 18;
+          const by = player.y + Math.sin(player.facing + 0.9) * 18;
           ctx.fillStyle = g.color;
-          ctx.fillRect(player.x - 10 + i * 7, player.y - 26, 6, 9);
+          ctx.strokeStyle = "#fff5e4";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(bx - 6, by - 8, 12, 16, 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Interaction hint when a misplaced book is within reach
+        if (player.carrying.length < player.maxCarry) {
+          const nearBook = getNearestMisplacedBook();
+          if (nearBook) {
+            const g = getGenre(nearBook.genreId);
+            ctx.fillStyle = "rgba(22, 18, 15, 0.85)";
+            ctx.beginPath();
+            ctx.roundRect(nearBook.x - 52, nearBook.y - 36, 104, 18, 5);
+            ctx.fill();
+            ctx.fillStyle = "#fff5e4";
+            ctx.font = "bold 10px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(`[E] Pick up ${g.short}`, nearBook.x, nearBook.y - 24);
+          }
         }
 
         // Particles
@@ -1220,8 +1256,14 @@
         ctx.fillStyle = "#eab464";
         ctx.fillText(`Reputation: ${Math.round(state.reputation)}%`, 390, 30);
 
-        ctx.fillStyle = "#b8ae9f";
-        ctx.fillText(`Carrying: ${player.carrying.length}/${player.maxCarry}`, 580, 30);
+        if (player.carrying.length > 0) {
+          const carriedGenre = getGenre(player.carrying[0]);
+          ctx.fillStyle = carriedGenre.color;
+          ctx.fillText(`Carrying: ${carriedGenre.name}`, 570, 30);
+        } else {
+          ctx.fillStyle = "#b8ae9f";
+          ctx.fillText("Carrying: None", 570, 30);
+        }
 
         ctx.fillStyle = "#f4efe6";
         ctx.fillText(`Shelved Today: ${state.dayStats.shelved}`, 760, 30);
