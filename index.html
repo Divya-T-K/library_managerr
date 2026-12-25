@@ -1310,26 +1310,71 @@
 
         ctx.textAlign = "left";
         ctx.fillStyle = "#f4efe6";
-        ctx.font = "bold 15px sans-serif";
-        ctx.fillText(`Day ${state.day}  •  ${timeStr}`, 18, 30);
+        ctx.font = "bold 14px sans-serif";
+        ctx.fillText(`Lv ${state.day}  •  ${timeStr}`, 16, 30);
 
         ctx.fillStyle = "#8fd175";
-        ctx.fillText(`Funds: $${state.funds}`, 240, 30);
+        ctx.fillText(`$${state.funds}`, 175, 30);
 
         ctx.fillStyle = "#eab464";
-        ctx.fillText(`Reputation: ${Math.round(state.reputation)}%`, 390, 30);
+        ctx.fillText(`Score: ${state.score}`, 245, 30);
 
         if (player.carrying.length > 0) {
           const carriedGenre = getGenre(player.carrying[0]);
           ctx.fillStyle = carriedGenre.color;
-          ctx.fillText(`Carrying: ${carriedGenre.name}`, 570, 30);
+          ctx.fillText(`Carrying: ${carriedGenre.name}`, 355, 30);
         } else {
           ctx.fillStyle = "#b8ae9f";
-          ctx.fillText("Carrying: None", 570, 30);
+          ctx.fillText("Carrying: None", 355, 30);
         }
 
+        const totalOrg = misplacedBooks.filter((b) => b.purpose === "organize").length;
+        const totalReq = patrons.filter((p) => p.want !== "return").length + state.completedRequests;
         ctx.fillStyle = "#f4efe6";
-        ctx.fillText(`Score: ${state.score} (Org: ${state.organizedBooks} | Req: ${state.completedRequests})`, 710, 30);
+        ctx.fillText(
+          `Org: ${state.organizedBooks}/${Math.max(totalOrg, state.organizedBooks)}  |  Req: ${state.completedRequests}/${Math.max(totalReq, state.completedRequests)}`,
+          545,
+          30
+        );
+
+        // Nearest available interaction indicator (compact pill in top-left, out of walking paths)
+        let interactPrompt = null;
+        if (player.carrying.length > 0) {
+          const nearVisitor = patrons.find(
+            (p) => !p.served && p.state === "waiting" && dist(player.x, player.y, p.x, p.y) < 48
+          );
+          if (nearVisitor) {
+            interactPrompt = `[E] Deliver to ${nearVisitor.id}`;
+          } else {
+            const nearShelf = getNearestShelf();
+            if (nearShelf) {
+              interactPrompt = `[E] Shelve at ${getGenre(nearShelf.genreId).name}`;
+            }
+          }
+        } else {
+          const nearBook = getNearestMisplacedBook();
+          if (nearBook) {
+            interactPrompt = `[E] Pick up ${getGenre(nearBook.genreId).name}`;
+          } else if (
+            dist(player.x, player.y, returnBin.x + returnBin.w / 2, returnBin.y + returnBin.h / 2) < 52 &&
+            returnBin.books.length > 0
+          ) {
+            interactPrompt = "[E] Take Returned Book";
+          }
+        }
+
+        if (interactPrompt) {
+          ctx.fillStyle = "rgba(22, 18, 15, 0.88)";
+          ctx.strokeStyle = "#d99b43";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(14, 56, 210, 24, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#fff5e4";
+          ctx.font = "bold 11px sans-serif";
+          ctx.fillText(interactPrompt, 24, 72);
+        }
 
         // Pending-Request List (top-right panel)
         const pending = patrons.filter((p) => !p.served && p.want !== "return");
