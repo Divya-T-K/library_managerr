@@ -347,6 +347,9 @@
         speed: 1,
         funds: 60,
         reputation: 85, // 0..100
+        score: 0,
+        organizedBooks: 0,
+        completedRequests: 0,
         dayStats: { loaned: 0, shelved: 0, revenue: 0 },
         totalShelved: 0,
         spawnTimer: 1.5,
@@ -689,10 +692,12 @@
               player.carrying.shift();
               state.dayStats.shelved++;
               state.totalShelved++;
+              state.organizedBooks++;
+              state.score += 10;
               state.funds += 4;
               state.dayStats.revenue += 4;
               const g = getGenre(carriedId);
-              addToast(`+$4 Shelved ${g.name}!`, g.color);
+              addToast(`+10 pts • Shelved ${g.name}!`, g.color);
               spawnParticles(nearShelf.x + nearShelf.w / 2, nearShelf.y + nearShelf.h / 2, g.color, 6);
             } else {
               const g = getGenre(carriedId);
@@ -894,6 +899,8 @@
                 state.funds += earn;
                 state.dayStats.revenue += earn;
                 state.dayStats.loaned++;
+                state.completedRequests++;
+                state.score += 20;
                 state.reputation = clamp(state.reputation + 1.5, 0, 100);
 
                 // Find a free reading table
@@ -1282,7 +1289,7 @@
         }
 
         ctx.fillStyle = "#f4efe6";
-        ctx.fillText(`Shelved Today: ${state.dayStats.shelved}`, 760, 30);
+        ctx.fillText(`Score: ${state.score} (Org: ${state.organizedBooks} | Req: ${state.completedRequests})`, 710, 30);
       }
 
       // Main Loop (requestAnimationFrame with capped delta time)
