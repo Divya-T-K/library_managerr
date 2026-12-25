@@ -445,6 +445,8 @@
       ];
 
       const patrons = [];
+      const misplacedBooks = [];
+      let nextBookId = 1;
 
       // Input
       const keys = {};
@@ -556,13 +558,39 @@
         state.timeOfDay = 0;
         state.dayStats = { loaned: 0, shelved: 0, revenue: 0 };
         patrons.length = 0;
+        misplacedBooks.length = 0;
+        for (let i = 0; i < 4; i++) spawnMisplacedBook();
         tables.forEach((t) => (t.occupiedBy = null));
         state.paused = false;
         btnPause.textContent = "Pause";
         addToast(`Day ${state.day} Started!`, "#d99b43");
       });
 
-      // Helpers
+      function spawnMisplacedBook() {
+        const obstacles = getSolidObstacles();
+        const r = 14;
+        for (let attempt = 0; attempt < 30; attempt++) {
+          const x = 55 + Math.random() * (LOGICAL_W - 110);
+          const y = 90 + Math.random() * (LOGICAL_H - 145);
+          const blocked = obstacles.some((obs) => circleIntersectsRect(x, y, r + 6, obs));
+          if (!blocked) {
+            const genre = GENRES[Math.floor(Math.random() * GENRES.length)];
+            misplacedBooks.push({
+              id: `book_${nextBookId++}`,
+              genreId: genre.id,
+              x,
+              y,
+              completed: false
+            });
+            return;
+          }
+        }
+      }
+
+      // Initialize a few misplaced books on the floor
+      for (let i = 0; i < 4; i++) {
+        spawnMisplacedBook();
+      }
       function dist(ax, ay, bx, by) {
         return Math.hypot(bx - ax, by - ay);
       }
@@ -696,6 +724,23 @@
         }
 
         if (player.interactCooldown > 0) player.interactCooldown -= simDt;
+
+        // Player Interactions: Misplaced Books on the floor
+        for (const b of misplacedBooks) {
+          if (
+            !b.completed &&
+            player.interactCooldown <= 0 &&
+            player.carrying.length < player.maxCarry &&
+            dist(player.x, player.y, b.x, b.y) < 34
+          ) {
+            b.completed = true;
+            player.carrying.push(b.genreId);
+            player.interactCooldown = 0.2;
+            const g = getGenre(b.genreId);
+            addToast(`Picked up ${g.name}`, g.color);
+            spawnParticles(b.x, b.y, g.color, 5);
+          }
+        }
 
         // Player Interactions: Return Bin
         const binCx = returnBin.x + returnBin.w / 2;
@@ -1016,6 +1061,32 @@
           ctx.roundRect(t.x, t.y, t.w, t.h, 8);
           ctx.fill();
           ctx.stroke();
+        }
+
+        // Misplaced Books on the floor
+        for (const b of misplacedBooks) {
+          if (b.completed) continue;
+          const g = getGenre(b.genreId);
+          // Subtle glow so it stands out from the floor
+          ctx.fillStyle = "rgba(255, 245, 228, 0.22)";
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, 16, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Book cover
+          ctx.fillStyle = g.color;
+          ctx.strokeStyle = "#fff5e4";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(b.x - 10, b.y - 12, 20, 24, 3);
+          ctx.fill();
+          ctx.stroke();
+
+          // Spine detail & short label
+          ctx.fillStyle = "#fff5e4";
+          ctx.font = "bold 8px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(g.short, b.x, b.y + 3);
         }
 
         // Patrons
