@@ -324,13 +324,18 @@
       const titleModal = document.getElementById("titleModal");
       const btnStartGame = document.getElementById("btnStartGame");
 
-      // Book Genres
+      // Book Categories (stored by category ID)
       const GENRES = [
         { id: "fiction", name: "Fiction", color: "#d95d43", short: "FIC" },
         { id: "science", name: "Science", color: "#4a90d9", short: "SCI" },
         { id: "history", name: "History", color: "#d9a443", short: "HIS" },
-        { id: "fantasy", name: "Fantasy", color: "#9b59b6", short: "FAN" }
+        { id: "technology", name: "Technology", color: "#2ecc71", short: "TECH" },
+        { id: "literature", name: "Literature", color: "#9b59b6", short: "LIT" }
       ];
+
+      function getGenre(genreId) {
+        return GENRES.find((g) => g.id === genreId);
+      }
 
       // Game State
       const state = {
@@ -426,10 +431,11 @@
       const returnBin = { x: 265, y: 385, w: 54, h: 50, books: ["fiction", "science"] };
 
       const shelves = [
-        { id: "s1", genre: GENRES[0], x: 120, y: 120, w: 150, h: 50, stock: 6, maxStock: 8, messy: 0 },
-        { id: "s2", genre: GENRES[1], x: 350, y: 120, w: 150, h: 50, stock: 6, maxStock: 8, messy: 0 },
-        { id: "s3", genre: GENRES[2], x: 580, y: 120, w: 150, h: 50, stock: 6, maxStock: 8, messy: 0 },
-        { id: "s4", genre: GENRES[3], x: 770, y: 210, w: 60, h: 150, stock: 6, maxStock: 8, messy: 0 }
+        { id: "s1", genreId: "fiction", x: 90, y: 105, w: 145, h: 48, stock: 6, maxStock: 8, messy: 0 },
+        { id: "s2", genreId: "science", x: 270, y: 105, w: 145, h: 48, stock: 6, maxStock: 8, messy: 0 },
+        { id: "s3", genreId: "history", x: 450, y: 105, w: 145, h: 48, stock: 6, maxStock: 8, messy: 0 },
+        { id: "s4", genreId: "technology", x: 630, y: 105, w: 145, h: 48, stock: 6, maxStock: 8, messy: 0 },
+        { id: "s5", genreId: "literature", x: 785, y: 205, w: 135, h: 52, stock: 6, maxStock: 8, messy: 0 }
       ];
 
       const tables = [
@@ -708,11 +714,12 @@
 
         // Player Interactions: Shelves (reshelve & tidy)
         for (const s of shelves) {
+          const genre = getGenre(s.genreId);
           const scx = s.x + s.w / 2;
           const scy = s.y + s.h / 2;
           if (dist(player.x, player.y, scx, scy) < Math.max(s.w, s.h) / 2 + 34) {
-            // Reshelve matching book
-            const idx = player.carrying.indexOf(s.genre.id);
+            // Reshelve matching book by category ID
+            const idx = player.carrying.indexOf(s.genreId);
             if (idx !== -1 && s.stock < s.maxStock && player.interactCooldown <= 0) {
               player.carrying.splice(idx, 1);
               s.stock++;
@@ -721,8 +728,8 @@
               state.funds += 4;
               state.dayStats.revenue += 4;
               player.interactCooldown = 0.22;
-              addToast("+$4 Shelved!", s.genre.color);
-              spawnParticles(scx, scy, s.genre.color, 6);
+              addToast("+$4 Shelved!", genre.color);
+              spawnParticles(scx, scy, genre.color, 6);
             }
             // Tidy messy shelf
             if (s.messy > 0 && player.interactCooldown <= 0) {
@@ -747,7 +754,7 @@
               assistant.y += ((binCy - assistant.y) / d) * assistant.speed * simDt;
             } else if (returnBin.books.length > 0) {
               assistant.carrying = returnBin.books.shift();
-              assistant.targetShelf = shelves.find((s) => s.genre.id === assistant.carrying);
+              assistant.targetShelf = shelves.find((s) => s.genreId === assistant.carrying);
               assistant.state = "toShelf";
             } else {
               assistant.state = "idle";
@@ -769,7 +776,7 @@
               assistant.carrying = null;
               assistant.targetShelf = null;
               assistant.state = "idle";
-              spawnParticles(scx, scy, s.genre.color, 4);
+              spawnParticles(scx, scy, getGenre(s.genreId).color, 4);
             }
           }
         }
@@ -797,7 +804,7 @@
               p.state = "leaving";
             }
           } else if (p.state === "toShelf") {
-            const s = shelves.find((sh) => sh.genre.id === p.want);
+            const s = shelves.find((sh) => sh.genreId === p.want);
             const tx = s.x + s.w / 2;
             const ty = s.y + s.h + 18;
             const d = dist(p.x, p.y, tx, ty);
@@ -966,6 +973,7 @@
 
         // Bookshelves
         for (const s of shelves) {
+          const genre = getGenre(s.genreId);
           ctx.fillStyle = "#5c3d28";
           ctx.strokeStyle = "#3a2517";
           ctx.lineWidth = 2;
@@ -975,13 +983,13 @@
           ctx.stroke();
 
           // Genre color stripe
-          ctx.fillStyle = s.genre.color;
+          ctx.fillStyle = genre.color;
           ctx.fillRect(s.x + 6, s.y + 6, s.w - 12, 8);
 
           // Label & Stock
           ctx.fillStyle = "#f4efe6";
           ctx.font = "bold 12px sans-serif";
-          ctx.fillText(`${s.genre.name} (${s.stock}/${s.maxStock})`, s.x + s.w / 2, s.y + s.h / 2 + 10);
+          ctx.fillText(`${genre.name} (${s.stock}/${s.maxStock})`, s.x + s.w / 2, s.y + s.h / 2 + 10);
 
           if (s.messy > 0) {
             ctx.fillStyle = "#ff6b6b";
