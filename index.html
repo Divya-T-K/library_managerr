@@ -449,6 +449,7 @@
 
       const patrons = [];
       const misplacedBooks = [];
+      const movingObstacles = [];
       let nextBookId = 1;
       let nextVisitorId = 1;
 
@@ -570,6 +571,38 @@
       });
 
       function spawnMisplacedBook(purpose = "organize", forcedGenreId = null, forVisitorId = null) {
+        // Update moving obstacles (Level 2+) along fixed routes using delta time
+        for (const m of movingObstacles) {
+          const step = m.speed * m.dir * simDt;
+          if (m.axis === "x") {
+            m.x += step;
+            if (m.x >= m.max) {
+              m.x = m.max;
+              m.dir = -1;
+            } else if (m.x <= m.min) {
+              m.x = m.min;
+              m.dir = 1;
+            }
+            if (circleIntersectsRect(player.x, player.y, player.r, m)) {
+              player.x = m.dir > 0 ? m.x + m.w + player.r + 1 : m.x - player.r - 1;
+              player.x = clamp(player.x, 28, LOGICAL_W - 28);
+            }
+          } else {
+            m.y += step;
+            if (m.y >= m.max) {
+              m.y = m.max;
+              m.dir = -1;
+            } else if (m.y <= m.min) {
+              m.y = m.min;
+              m.dir = 1;
+            }
+            if (circleIntersectsRect(player.x, player.y, player.r, m)) {
+              player.y = m.dir > 0 ? m.y + m.h + player.r + 1 : m.y - player.r - 1;
+              player.y = clamp(player.y, 70, LOGICAL_H - 28);
+            }
+          }
+        }
+
         const obstacles = getSolidObstacles();
         const r = 14;
         for (let attempt = 0; attempt < 30; attempt++) {
@@ -595,6 +628,7 @@
       function setupLevel(level) {
         patrons.length = 0;
         misplacedBooks.length = 0;
+        movingObstacles.length = 0;
         player.carrying.length = 0;
         player.targetX = null;
         player.targetY = null;
@@ -611,6 +645,36 @@
           tables[1].y = 250;
           tables[2].x = 450;
           tables[2].y = 395;
+
+          // Moving bookshelf & shifting partition along fixed routes (Level 2)
+          movingObstacles.push(
+            {
+              kind: "shelf",
+              label: "ROLLING CART",
+              x: 340,
+              y: 205,
+              w: 92,
+              h: 34,
+              axis: "x",
+              min: 310,
+              max: 500,
+              speed: 55,
+              dir: 1
+            },
+            {
+              kind: "partition",
+              label: "PARTITION",
+              x: 695,
+              y: 265,
+              w: 22,
+              h: 82,
+              axis: "y",
+              min: 255,
+              max: 375,
+              speed: 50,
+              dir: 1
+            }
+          );
 
           const lv2OrgBooks = [
             { genreId: "fiction", x: 120, y: 205 },
@@ -760,7 +824,7 @@
       }
 
       function getSolidObstacles() {
-        return [desk, returnBin, ...shelves, ...tables];
+        return [desk, returnBin, ...shelves, ...tables, ...movingObstacles];
       }
 
       function addToast(text, color = "#f4efe6") {
@@ -992,6 +1056,38 @@
           } else {
             player.targetX = null;
             player.targetY = null;
+          }
+        }
+
+        // Update moving obstacles (Level 2+) along fixed routes using delta time
+        for (const m of movingObstacles) {
+          const step = m.speed * m.dir * simDt;
+          if (m.axis === "x") {
+            m.x += step;
+            if (m.x >= m.max) {
+              m.x = m.max;
+              m.dir = -1;
+            } else if (m.x <= m.min) {
+              m.x = m.min;
+              m.dir = 1;
+            }
+            if (circleIntersectsRect(player.x, player.y, player.r, m)) {
+              player.x = m.dir > 0 ? m.x + m.w + player.r + 1 : m.x - player.r - 1;
+              player.x = clamp(player.x, 28, LOGICAL_W - 28);
+            }
+          } else {
+            m.y += step;
+            if (m.y >= m.max) {
+              m.y = m.max;
+              m.dir = -1;
+            } else if (m.y <= m.min) {
+              m.y = m.min;
+              m.dir = 1;
+            }
+            if (circleIntersectsRect(player.x, player.y, player.r, m)) {
+              player.y = m.dir > 0 ? m.y + m.h + player.r + 1 : m.y - player.r - 1;
+              player.y = clamp(player.y, 70, LOGICAL_H - 28);
+            }
           }
         }
 
@@ -1293,6 +1389,24 @@
           ctx.roundRect(t.x, t.y, t.w, t.h, 8);
           ctx.fill();
           ctx.stroke();
+        }
+
+        // Moving Obstacles (Level 2)
+        for (const m of movingObstacles) {
+          ctx.fillStyle = m.kind === "shelf" ? "#8b5a2b" : "#5a6270";
+          ctx.strokeStyle = "#f4efe6";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(m.x, m.y, m.w, m.h, 5);
+          ctx.fill();
+          ctx.stroke();
+
+          if (m.kind === "shelf") {
+            ctx.fillStyle = "#f4efe6";
+            ctx.font = "bold 9px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(m.label, m.x + m.w / 2, m.y + m.h / 2 + 3);
+          }
         }
 
         // Misplaced Books on the floor
