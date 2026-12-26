@@ -563,14 +563,10 @@
         summaryModal.classList.remove("open");
         state.day++;
         state.timeOfDay = 0;
-        state.dayStats = { loaned: 0, shelved: 0, revenue: 0 };
-        patrons.length = 0;
-        misplacedBooks.length = 0;
-        for (let i = 0; i < 4; i++) spawnMisplacedBook();
-        tables.forEach((t) => (t.occupiedBy = null));
+        setupLevel(state.day);
         state.paused = false;
         btnPause.textContent = "Pause";
-        addToast(`Day ${state.day} Started!`, "#d99b43");
+        addToast(`Level ${state.day} Started!`, "#d99b43");
       });
 
       function spawnMisplacedBook(purpose = "organize", forcedGenreId = null, forVisitorId = null) {
@@ -596,10 +592,80 @@
         }
       }
 
-      // Initialize a few misplaced books on the floor
-      for (let i = 0; i < 4; i++) {
-        spawnMisplacedBook();
+      function setupLevel(level) {
+        patrons.length = 0;
+        misplacedBooks.length = 0;
+        tables.forEach((t) => (t.occupiedBy = null));
+        state.organizedBooks = 0;
+        state.completedRequests = 0;
+        state.dayStats = { loaned: 0, shelved: 0, revenue: 0 };
+
+        if (level === 1) {
+          // Static Level 1 layout: 5 misplaced books + 3 visitor requests, unlimited time
+          const staticOrgBooks = [
+            { genreId: "fiction", x: 140, y: 215 },
+            { genreId: "science", x: 320, y: 205 },
+            { genreId: "history", x: 520, y: 200 },
+            { genreId: "technology", x: 690, y: 205 },
+            { genreId: "literature", x: 750, y: 390 }
+          ];
+          staticOrgBooks.forEach((b) => {
+            misplacedBooks.push({
+              id: `book_${nextBookId++}`,
+              genreId: b.genreId,
+              purpose: "organize",
+              forVisitorId: null,
+              x: b.x,
+              y: b.y,
+              completed: false
+            });
+          });
+
+          const staticRequests = ["fiction", "science", "technology"];
+          const deliverySpots = [
+            { x: 250, y: 295 },
+            { x: 460, y: 380 },
+            { x: 640, y: 400 }
+          ];
+          staticRequests.forEach((genreId, idx) => {
+            const visitorId = `visitor_${nextVisitorId++}`;
+            const waitX = waitingArea.x + 28 + idx * 42;
+            const waitY = waitingArea.y + 38;
+            patrons.push({
+              id: visitorId,
+              x: waitX,
+              y: waitY,
+              r: 14,
+              speed: 90,
+              color: `hsl(${idx * 95 + 30}, 55%, 60%)`,
+              want: genreId,
+              served: false,
+              waitX,
+              waitY,
+              state: "waiting",
+              patience: 9999,
+              maxPatience: 9999,
+              readTimer: 0,
+              targetTable: null,
+              happy: true
+            });
+            misplacedBooks.push({
+              id: `book_${nextBookId++}`,
+              genreId,
+              purpose: "delivery",
+              forVisitorId: visitorId,
+              x: deliverySpots[idx].x,
+              y: deliverySpots[idx].y,
+              completed: false
+            });
+          });
+        } else {
+          for (let i = 0; i < 4 + level; i++) spawnMisplacedBook("organize");
+        }
       }
+
+      // Initialize Level 1
+      setupLevel(1);
       function dist(ax, ay, bx, by) {
         return Math.hypot(bx - ax, by - ay);
       }
@@ -782,18 +848,32 @@
         if (!state.started || state.paused) return;
         const simDt = dt * state.speed;
 
-        // Time of day
-        state.timeOfDay += simDt / state.dayDurationSec;
-        if (state.timeOfDay >= 1) {
-          state.timeOfDay = 1;
-          state.paused = true;
-          summaryTitle.textContent = `Day ${state.day} Complete!`;
-          sumLoaned.textContent = state.dayStats.loaned;
-          sumShelved.textContent = state.dayStats.shelved;
-          sumRevenue.textContent = `$${state.dayStats.revenue}`;
-          sumRep.textContent = `${Math.round(state.reputation)}%`;
-          summaryModal.classList.add("open");
-          return;
+        // Level 1: unlimited time, completes when all 5 books & 3 requests are finished
+        if (state.day === 1) {
+          if (state.organizedBooks >= 5 && state.completedRequests >= 3) {
+            state.paused = true;
+            summaryTitle.textContent = "Level 1 Complete!";
+            sumLoaned.textContent = state.dayStats.loaned;
+            sumShelved.textContent = state.dayStats.shelved;
+            sumRevenue.textContent = `$${state.dayStats.revenue}`;
+            sumRep.textContent = `${Math.round(state.reputation)}%`;
+            summaryModal.classList.add("open");
+            return;
+          }
+        } else {
+          // Time of day for Level 2+
+          state.timeOfDay += simDt / state.dayDurationSec;
+          if (state.timeOfDay >= 1) {
+            state.timeOfDay = 1;
+            state.paused = true;
+            summaryTitle.textContent = `Level ${state.day} Complete!`;
+            sumLoaned.textContent = state.dayStats.loaned;
+            sumShelved.textContent = state.dayStats.shelved;
+            sumRevenue.textContent = `$${state.dayStats.revenue}`;
+            sumRep.textContent = `${Math.round(state.reputation)}%`;
+            summaryModal.classList.add("open");
+            return;
+          }
         }
 
         // Player Movement (Keyboard overrides click target)
@@ -909,11 +989,13 @@
           }
         }
 
-        // Spawn Patrons
-        state.spawnTimer -= simDt;
-        if (state.spawnTimer <= 0 && patrons.length < 8 + state.day) {
-          spawnPatron();
-          state.spawnTimer = Math.max(2.2, 5.2 - state.day * 0.35) + Math.random() * 1.5;
+        // Spawn Patrons (Level 2+ only; Level 1 has 3 static requests)
+        if (state.day > 1) {
+          state.spawnTimer -= simDt;
+          if (state.spawnTimer <= 0 && patrons.length < 8 + state.day) {
+            spawnPatron();
+            state.spawnTimer = Math.max(2.2, 5.2 - state.day * 0.35) + Math.random() * 1.5;
+          }
         }
 
         // Update Patrons
@@ -1306,7 +1388,7 @@
         const mins = totalMins % 60;
         const ampm = hr24 >= 12 ? "PM" : "AM";
         const hr12 = hr24 > 12 ? hr24 - 12 : hr24;
-        const timeStr = `${hr12}:${mins.toString().padStart(2, "0")} ${ampm}`;
+        const timeStr = state.day === 1 ? "Unlimited" : `${hr12}:${mins.toString().padStart(2, "0")} ${ampm}`;
 
         ctx.textAlign = "left";
         ctx.fillStyle = "#f4efe6";
