@@ -595,10 +595,87 @@
       function setupLevel(level) {
         patrons.length = 0;
         misplacedBooks.length = 0;
+        player.carrying.length = 0;
+        player.targetX = null;
+        player.targetY = null;
         tables.forEach((t) => (t.occupiedBy = null));
         state.organizedBooks = 0;
         state.completedRequests = 0;
         state.dayStats = { loaned: 0, shelved: 0, revenue: 0 };
+
+        if (level === 2) {
+          // Rearrange tables for more turns and narrower (but usable) paths in Level 2
+          tables[0].x = 340;
+          tables[0].y = 260;
+          tables[1].x = 560;
+          tables[1].y = 250;
+          tables[2].x = 450;
+          tables[2].y = 395;
+
+          const lv2OrgBooks = [
+            { genreId: "fiction", x: 120, y: 205 },
+            { genreId: "science", x: 295, y: 195 },
+            { genreId: "history", x: 495, y: 190 },
+            { genreId: "technology", x: 675, y: 195 },
+            { genreId: "literature", x: 815, y: 315 },
+            { genreId: "fiction", x: 495, y: 325 },
+            { genreId: "science", x: 635, y: 455 },
+            { genreId: "history", x: 350, y: 445 }
+          ];
+          lv2OrgBooks.forEach((b) => {
+            misplacedBooks.push({
+              id: `book_${nextBookId++}`,
+              genreId: b.genreId,
+              purpose: "organize",
+              forVisitorId: null,
+              x: b.x,
+              y: b.y,
+              completed: false
+            });
+          });
+
+          const lv2Requests = ["fiction", "science", "history", "technology", "literature"];
+          const lv2DeliverySpots = [
+            { x: 210, y: 280 },
+            { x: 415, y: 210 },
+            { x: 590, y: 365 },
+            { x: 755, y: 425 },
+            { x: 290, y: 345 }
+          ];
+          lv2Requests.forEach((genreId, idx) => {
+            const visitorId = `visitor_${nextVisitorId++}`;
+            const waitX = waitingArea.x + 22 + idx * 31;
+            const waitY = waitingArea.y + 38;
+            patrons.push({
+              id: visitorId,
+              x: waitX,
+              y: waitY,
+              r: 14,
+              speed: 95,
+              color: `hsl(${idx * 68 + 20}, 58%, 60%)`,
+              want: genreId,
+              served: false,
+              waitX,
+              waitY,
+              state: "waiting",
+              patience: 9999,
+              maxPatience: 9999,
+              readTimer: 0,
+              targetTable: null,
+              happy: true
+            });
+            misplacedBooks.push({
+              id: `book_${nextBookId++}`,
+              genreId,
+              purpose: "delivery",
+              forVisitorId: visitorId,
+              x: lv2DeliverySpots[idx].x,
+              y: lv2DeliverySpots[idx].y,
+              completed: false
+            });
+          });
+          return;
+        }
 
         if (level === 1) {
           // Static Level 1 layout: 5 misplaced books + 3 visitor requests, unlimited time
@@ -848,11 +925,22 @@
         if (!state.started || state.paused) return;
         const simDt = dt * state.speed;
 
-        // Level 1: unlimited time, completes when all 5 books & 3 requests are finished
+        // Level 1 & Level 2 completion checks
         if (state.day === 1) {
           if (state.organizedBooks >= 5 && state.completedRequests >= 3) {
             state.paused = true;
             summaryTitle.textContent = "Level 1 Complete!";
+            sumScore.textContent = state.score;
+            sumOrg.textContent = state.organizedBooks;
+            sumReq.textContent = state.completedRequests;
+            sumRevenue.textContent = `$${state.dayStats.revenue}`;
+            summaryModal.classList.add("open");
+            return;
+          }
+        } else if (state.day === 2) {
+          if (state.organizedBooks >= 8 && state.completedRequests >= 5) {
+            state.paused = true;
+            summaryTitle.textContent = "Level 2 Complete!";
             sumScore.textContent = state.score;
             sumOrg.textContent = state.organizedBooks;
             sumReq.textContent = state.completedRequests;
@@ -989,8 +1077,8 @@
           }
         }
 
-        // Spawn Patrons (Level 2+ only; Level 1 has 3 static requests)
-        if (state.day > 1) {
+        // Spawn Patrons (Level 3+ only; Levels 1 & 2 use static requests)
+        if (state.day > 2) {
           state.spawnTimer -= simDt;
           if (state.spawnTimer <= 0 && patrons.length < 8 + state.day) {
             spawnPatron();
