@@ -343,6 +343,7 @@
         day: 1,
         timeOfDay: 0, // 0..1 (9:00 AM to 6:00 PM)
         dayDurationSec: 75,
+        level2TimeLeft: 180,
         paused: false,
         speed: 1,
         funds: 60,
@@ -562,12 +563,18 @@
 
       btnNextDay.addEventListener("click", () => {
         summaryModal.classList.remove("open");
-        state.day++;
-        state.timeOfDay = 0;
-        setupLevel(state.day);
+        if (btnNextDay.dataset.retry === "true") {
+          btnNextDay.dataset.retry = "false";
+          btnNextDay.textContent = "Next Level";
+          setupLevel(state.day);
+        } else {
+          state.day++;
+          state.timeOfDay = 0;
+          setupLevel(state.day);
+          addToast(`Level ${state.day} Started!`, "#d99b43");
+        }
         state.paused = false;
         btnPause.textContent = "Pause";
-        addToast(`Level ${state.day} Started!`, "#d99b43");
       });
 
       function spawnMisplacedBook(purpose = "organize", forcedGenreId = null, forVisitorId = null) {
@@ -638,6 +645,7 @@
         state.dayStats = { loaned: 0, shelved: 0, revenue: 0 };
 
         if (level === 2) {
+          state.level2TimeLeft = 180;
           // Rearrange tables for more turns and narrower (but usable) paths in Level 2
           tables[0].x = 340;
           tables[0].y = 260;
@@ -1002,9 +1010,25 @@
             return;
           }
         } else if (state.day === 2) {
+          state.level2TimeLeft -= simDt;
           if (state.organizedBooks >= 8 && state.completedRequests >= 5) {
             state.paused = true;
+            btnNextDay.dataset.retry = "false";
+            btnNextDay.textContent = "Next Level";
             summaryTitle.textContent = "Level 2 Complete!";
+            sumScore.textContent = state.score;
+            sumOrg.textContent = state.organizedBooks;
+            sumReq.textContent = state.completedRequests;
+            sumRevenue.textContent = `$${state.dayStats.revenue}`;
+            summaryModal.classList.add("open");
+            return;
+          }
+          if (state.level2TimeLeft <= 0) {
+            state.level2TimeLeft = 0;
+            state.paused = true;
+            btnNextDay.dataset.retry = "true";
+            btnNextDay.textContent = "Retry Level 2";
+            summaryTitle.textContent = "Game Over — Time's Up!";
             sumScore.textContent = state.score;
             sumOrg.textContent = state.organizedBooks;
             sumReq.textContent = state.completedRequests;
@@ -1590,10 +1614,23 @@
         const mins = totalMins % 60;
         const ampm = hr24 >= 12 ? "PM" : "AM";
         const hr12 = hr24 > 12 ? hr24 - 12 : hr24;
-        const timeStr = state.day === 1 ? "Unlimited" : `${hr12}:${mins.toString().padStart(2, "0")} ${ampm}`;
+        let timeStr = `${hr12}:${mins.toString().padStart(2, "0")} ${ampm}`;
+        let timerColor = "#f4efe6";
+        if (state.day === 1) {
+          timeStr = "Unlimited";
+        } else if (state.day === 2) {
+          const secs = Math.ceil(state.level2TimeLeft);
+          const m = Math.floor(secs / 60);
+          const s = secs % 60;
+          timeStr = `${m}:${s.toString().padStart(2, "0")}`;
+          if (secs <= 30) {
+            timerColor = "#ff6b6b";
+            timeStr += " (!)";
+          }
+        }
 
         ctx.textAlign = "left";
-        ctx.fillStyle = "#f4efe6";
+        ctx.fillStyle = timerColor;
         ctx.font = "bold 14px sans-serif";
         ctx.fillText(`Lv ${state.day}  •  ${timeStr}`, 16, 30);
 
