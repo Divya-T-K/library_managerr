@@ -274,24 +274,24 @@
           <h2 id="summaryTitle">Day 1 Complete!</h2>
           <div class="summary-grid">
             <div class="summary-card">
-              <div class="label">Books Loaned</div>
-              <div class="value" id="sumLoaned">0</div>
+              <div class="label">Score</div>
+              <div class="value" id="sumScore">0</div>
             </div>
             <div class="summary-card">
-              <div class="label">Books Shelved</div>
-              <div class="value" id="sumShelved">0</div>
+              <div class="label">Organized Books</div>
+              <div class="value" id="sumOrg">0</div>
+            </div>
+            <div class="summary-card">
+              <div class="label">Fulfilled Requests</div>
+              <div class="value" id="sumReq">0</div>
             </div>
             <div class="summary-card">
               <div class="label">Day Revenue</div>
               <div class="value" id="sumRevenue">$0</div>
             </div>
-            <div class="summary-card">
-              <div class="label">Reputation</div>
-              <div class="value" id="sumRep">100%</div>
-            </div>
           </div>
           <div style="display:flex;justify-content:flex-end;gap:8px;">
-            <button id="btnNextDay" class="primary">Start Next Day</button>
+            <button id="btnNextDay" class="primary">Next Level</button>
           </div>
         </div>
       </div>
@@ -316,10 +316,10 @@
       const btnCloseShop = document.getElementById("btnCloseShop");
       const summaryModal = document.getElementById("summaryModal");
       const summaryTitle = document.getElementById("summaryTitle");
-      const sumLoaned = document.getElementById("sumLoaned");
-      const sumShelved = document.getElementById("sumShelved");
+      const sumScore = document.getElementById("sumScore");
+      const sumOrg = document.getElementById("sumOrg");
+      const sumReq = document.getElementById("sumReq");
       const sumRevenue = document.getElementById("sumRevenue");
-      const sumRep = document.getElementById("sumRep");
       const btnNextDay = document.getElementById("btnNextDay");
       const titleModal = document.getElementById("titleModal");
       const btnStartGame = document.getElementById("btnStartGame");
@@ -853,10 +853,10 @@
           if (state.organizedBooks >= 5 && state.completedRequests >= 3) {
             state.paused = true;
             summaryTitle.textContent = "Level 1 Complete!";
-            sumLoaned.textContent = state.dayStats.loaned;
-            sumShelved.textContent = state.dayStats.shelved;
+            sumScore.textContent = state.score;
+            sumOrg.textContent = state.organizedBooks;
+            sumReq.textContent = state.completedRequests;
             sumRevenue.textContent = `$${state.dayStats.revenue}`;
-            sumRep.textContent = `${Math.round(state.reputation)}%`;
             summaryModal.classList.add("open");
             return;
           }
@@ -867,10 +867,10 @@
             state.timeOfDay = 1;
             state.paused = true;
             summaryTitle.textContent = `Level ${state.day} Complete!`;
-            sumLoaned.textContent = state.dayStats.loaned;
-            sumShelved.textContent = state.dayStats.shelved;
+            sumScore.textContent = state.score;
+            sumOrg.textContent = state.organizedBooks;
+            sumReq.textContent = state.completedRequests;
             sumRevenue.textContent = `$${state.dayStats.revenue}`;
-            sumRep.textContent = `${Math.round(state.reputation)}%`;
             summaryModal.classList.add("open");
             return;
           }
